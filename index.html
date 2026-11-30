@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="icon" href="MAAIIYA.png">
   <title>Ball Coliseum ～ボールを動かして相手を枠外へ落とせ！～</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
@@ -73,28 +72,60 @@
     .stop-meter-bg { width: 100%; height: 7px; background: rgba(30,41,59,0.9); border-radius: 999px; overflow: hidden; }
     #enemy-stop-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #ef4444); transition: width 0.06s linear; }
 
-    /* 左上：2枠アイテムUI */
+    /* 左上：3DアイテムHUD */
     #item-slots {
       position: absolute; top: 16px; left: 16px;
-      width: 156px; height: 108px;
+      width: 172px; height: 112px;
     }
     .slot {
       position: absolute; border-radius: 14px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      color: #fff; text-align: center; transition: transform 0.15s ease, opacity 0.15s ease;
-      border: 2px solid rgba(255,255,255,0.35);
+      color: #fff; text-align: center; overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.4);
+      backdrop-filter: blur(8px);
     }
     #slot-1 {
-      left: 0; bottom: 0; width: 94px; height: 94px; z-index: 2;
-      background: rgba(30, 41, 59, 0.9); box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+      left: 0; bottom: 0; width: 100px; height: 100px; z-index: 2;
+      background: linear-gradient(145deg, rgba(51,65,85,.96), rgba(15,23,42,.96));
+      box-shadow: 0 8px 24px rgba(0,0,0,.55);
     }
     #slot-2 {
-      right: 6px; top: 4px; width: 66px; height: 66px; z-index: 1;
-      background: rgba(15, 23, 42, 0.75); opacity: 0.85; transform: scale(0.95);
+      right: 0; top: 2px; width: 70px; height: 70px; z-index: 1;
+      background: linear-gradient(145deg, rgba(30,41,59,.94), rgba(15,23,42,.94));
+      opacity: .9;
     }
-    .slot-label { font-size: 10px; opacity: 0.75; margin-bottom: 2px; }
-    .slot-name { font-size: 12px; font-weight: 700; line-height: 1.2; padding: 0 4px; }
-    #slot-2 .slot-name { font-size: 10px; }
+    .slot-label {
+      position: relative; z-index: 2; font-size: 9px;
+      font-weight: 900; letter-spacing: 1px; opacity: .8;
+    }
+    .slot-name {
+      position: relative; z-index: 2; font-size: 11px;
+      font-weight: 900; line-height: 1.2; padding: 0 4px;
+    }
+    #slot-2 .slot-name { font-size: 9px; }
+    .slot-preview {
+      display: block; width: 76px; height: 62px;
+      margin: 0 auto; pointer-events: none;
+    }
+    #slot-2 .slot-preview { width: 52px; height: 42px; }
+
+    /* 移動開始待ちの案内 */
+    #start-hint {
+      position: fixed; left: 50%; top: 50%;
+      transform: translate(-50%, -50%); z-index: 25;
+      pointer-events: none; display: none; text-align: center;
+    }
+    .start-hint-panel {
+      padding: 22px 30px; min-width: 260px; border-radius: 20px;
+      color: white; background: rgba(15,23,42,.9);
+      border: 1px solid rgba(125,211,252,.65);
+      box-shadow: 0 0 35px rgba(56,189,248,.3);
+      backdrop-filter: blur(10px); font-weight: 800; line-height: 1.8;
+    }
+    .start-hint-title {
+      font-size: 28px; color: #7dd3fc; letter-spacing: 4px;
+    }
+    .start-hint-sub { font-size: 12px; color: #cbd5e1; }
 
     /* 左下：コインカウンター */
     #coin-box {
@@ -317,7 +348,7 @@
     .hero-footer {
       text-align: center; font-size: 12px; color: #cbd5e1;
       text-shadow: 0 2px 10px rgba(0,0,0,0.85);
-    }
+          }
 
     /* 中断メニュー（ESC） / 結果ダイアログ */
     #modal-backdrop {
@@ -407,10 +438,12 @@
     <div id="item-slots">
       <div id="slot-1" class="slot">
         <div class="slot-label">SLOT 1</div>
+        <canvas id="slot-1-preview" class="slot-preview"></canvas>
         <div id="slot-1-name" class="slot-name">-</div>
       </div>
       <div id="slot-2" class="slot">
         <div class="slot-label">NEXT</div>
+        <canvas id="slot-2-preview" class="slot-preview"></canvas>
         <div id="slot-2-name" class="slot-name">-</div>
       </div>
     </div>
@@ -442,6 +475,13 @@
   <div id="reticle"></div>
   <div id="charge-wrap"><div id="charge-bar"></div></div>
   <div id="toast"></div>
+  <div id="start-hint">
+    <div class="start-hint-panel">
+      <div class="start-hint-title">READY?</div>
+      <div>WASD / 矢印キーで移動</div>
+      <div class="start-hint-sub">移動すると試合がスタート！</div>
+    </div>
+  </div>
 
   <div id="touch-ui">
     <div id="stick-zone"><div id="stick-knob"></div></div>
@@ -578,7 +618,7 @@
             <p>選択したアリーナは次の対戦から反映されるよ。</p>
           </section>
           <section class="garage-card"><h3>🏆 実績</h3><div id="achievement-list"></div></section>
-          <section class="garage-card"><h3>📊 戦績</h3><div id="player-stats"></div></section>
+                    <section class="garage-card"><h3>📊 戦績</h3><div id="player-stats"></div></section>
           <section class="garage-card"><h3>🛠️ システム設定・データ管理</h3>
             <p>サウンドの切り替えや、セーブデータのバックアップ・復元ができるよ。</p>
             <button id="sound-toggle-btn" type="button">🔊 サウンド：ON</button>
@@ -680,6 +720,108 @@
       { id: "steal", name: "スチール", type: "instant" }
     ];
 
+    // アイテムごとの専用3Dモデルを生成
+    function createItemModel(itemId) {
+      const group = new THREE.Group();
+
+      const materials = {
+        tire: new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.88, metalness: 0.05 }),
+        bowling: new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.2, metalness: 0.55 }),
+        slime: new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.9 }),
+        bomb: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.35 }),
+        ice: new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.9 }),
+        boost: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.25, metalness: 0.5 }),
+        change: new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.3, metalness: 0.4 }),
+        steal: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.65 })
+      };
+      const mat = materials[itemId] || materials.tire;
+      const metal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.8 });
+
+      if (itemId === "tire") {
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.17, 16, 32), mat);
+        tire.rotation.x = Math.PI / 2;
+        group.add(tire);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.13, 24), metal);
+        hub.rotation.x = Math.PI / 2;
+        group.add(hub);
+        const hubInner = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.15, 16), dark);
+        hubInner.rotation.x = Math.PI / 2;
+        group.add(hubInner);
+      } else if (itemId === "bowling") {
+        group.add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 32), mat));
+        [[-0.12, 0.16, 0.49], [0.12, 0.16, 0.49], [0, -0.05, 0.53]].forEach(([x,y,z]) => {
+          const hole = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), dark);
+          hole.position.set(x, y, z);
+          group.add(hole);
+        });
+      } else if (itemId === "slime") {
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 28, 24), mat);
+        body.scale.set(1, 0.8, 1);
+        group.add(body);
+        [[-0.3,-0.32,0.1],[0.28,-0.3,-0.1],[0.05,-0.4,0.25]].forEach(([x,y,z]) => {
+          const drop = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), mat);
+          drop.position.set(x,y,z);
+          group.add(drop);
+        });
+      } else if (itemId === "bomb") {
+        group.add(new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 32), mat));
+        const fuse = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.045, 0.045, 0.25, 10),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
+        );
+        fuse.position.y = 0.52;
+        group.add(fuse);
+        const spark = new THREE.Mesh(
+          new THREE.SphereGeometry(0.1, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf97316, emissiveIntensity: 1.5 })
+        );
+        spark.position.y = 0.67;
+        group.add(spark);
+      } else if (itemId === "ice") {
+        const block = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), mat);
+        group.add(block);
+        group.add(new THREE.LineSegments(
+          new THREE.EdgesGeometry(block.geometry),
+          new THREE.LineBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 })
+        ));
+      } else if (itemId === "boost") {
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.75, 24), mat);
+        group.add(can);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 20), metal);
+        top.position.y = 0.4;
+        group.add(top);
+        const stripe = new THREE.Mesh(
+          new THREE.TorusGeometry(0.27, 0.035, 8, 24),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, metalness: 0.5 })
+        );
+        stripe.position.y = 0.12;
+        group.add(stripe);
+      } else if (itemId === "change") {
+        const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.09, 12, 24), mat);
+        const ringB = new THREE.Mesh(
+          new THREE.TorusGeometry(0.3, 0.09, 12, 24),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.5 })
+        );
+        ringA.rotation.x = Math.PI / 2;
+        ringB.rotation.y = Math.PI / 2;
+        group.add(ringA, ringB);
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 16), metal);
+        group.add(core);
+      } else if (itemId === "steal") {
+        const magnet = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.12, 12, 24, Math.PI), mat);
+        magnet.rotation.z = Math.PI;
+        group.add(magnet);
+        const left = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.16), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        const right = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.16), new THREE.MeshStandardMaterial({ color: 0x3b82f6 }));
+        left.position.set(-0.32, -0.2, 0);
+        right.position.set(0.32, -0.2, 0);
+        group.add(left, right);
+      }
+
+      return group;
+    }
+
     const ELEMENTS = {
       fire: { name: "🔥 炎", color: 0xfb923c, projectile: 0xf97316, skill: "フレイムバースト" },
       ice: { name: "❄️ 氷", color: 0x7dd3fc, projectile: 0x38bdf8, skill: "フリーズウェーブ" },
@@ -756,7 +898,7 @@
     if (!Array.isArray(bcOwnedSkins)) bcOwnedSkins = ["default"];
     if (!bcOwnedSkins.includes("default")) bcOwnedSkins.push("default");
     let bcEquippedSkin = localStorage.getItem("bc_equipped_skin") || "default";
-    if (!bcOwnedSkins.includes(bcEquippedSkin)) bcEquippedSkin = "default";
+        if (!bcOwnedSkins.includes(bcEquippedSkin)) bcEquippedSkin = "default";
     let bcStats = readStoredJSON("bc_stats", {wins:0,losses:0,matches:0,bestSurvival:0,bossRushClears:0});
     if (!bcStats || typeof bcStats !== "object" || Array.isArray(bcStats)) bcStats = {wins:0,losses:0,matches:0,bestSurvival:0,bossRushClears:0};
     let bcAchievements = readStoredJSON("bc_achievements", []);
@@ -1013,6 +1155,7 @@
     const particles = [];
 
     let phase = "title";
+    let matchStarted = false;
     let activeSession = {
       mode: "story", stageNum: 1, badgeLabel: "ストーリー St.1",
       enemyName: "ルーキー・ボット", rewardCoins: 6,
@@ -1054,8 +1197,7 @@
     const elShieldStateText = document.getElementById("shield-state-text");
     const elShieldBar = document.getElementById("shield-bar");
     const elShieldSub = document.getElementById("shield-sub");
-
-    const elEnemyName = document.getElementById("enemy-name");
+        const elEnemyName = document.getElementById("enemy-name");
     const elEnemyCoins = document.getElementById("enemy-coin-count");
     const elEnemyStopPct = document.getElementById("enemy-stop-pct");
     const elEnemyStopBar = document.getElementById("enemy-stop-bar");
@@ -1186,11 +1328,40 @@
       });
     });
 
-    document.getElementById("copy-invite-btn").addEventListener("click", () => {
+    document.getElementById("copy-invite-btn").addEventListener("click", async () => {
       const code = document.getElementById("opt-room-code").value.trim() || "BALL-304";
       const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
-      navigator.clipboard?.writeText(url).catch(() => {});
-      showToast(`表示用URLを作成（通信対戦は未対応）`);
+      let copied = false;
+
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        }
+      } catch {
+        // Try the legacy copy method when clipboard permission is unavailable.
+      }
+
+      if (!copied) {
+        const input = document.createElement("textarea");
+        input.value = url;
+        input.setAttribute("readonly", "");
+        input.style.position = "fixed";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        try {
+          copied = document.execCommand("copy");
+        } catch {
+          copied = false;
+        } finally {
+          input.remove();
+        }
+      }
+
+      showToast(copied
+        ? "招待URLをコピーしました（通信対戦は未対応）"
+        : "招待URLをコピーできませんでした。ブラウザの権限をご確認ください。");
     });
 
     function spawnParticles(pos, count = 14, colorOverride = null) {
@@ -1354,7 +1525,7 @@
     }
 
     function updateShield(actor, wantsShield, dt) {
-      if (actor.shieldCooldown > 0) {
+            if (actor.shieldCooldown > 0) {
         actor.shieldActive = false;
         actor.shieldCooldown = Math.max(0, actor.shieldCooldown - dt);
         if (actor.shieldCooldown === 0) {
@@ -1430,17 +1601,20 @@
       }
 
       const speed = 13 + charge * 14;
-      const pMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(item.id === "bowling" ? 0.65 : 0.42, 16, 16),
-        new THREE.MeshStandardMaterial({
-          color: item.id === "bowling" ? 0x1e293b : item.id === "bomb" ? 0xef4444 : (ELEMENTS[actor.element]?.projectile || 0xa3e635)
-        })
-      );
+      const pMesh = createItemModel(item.id);
+      pMesh.scale.setScalar(item.id === "bowling" ? 0.8 : 0.72);
       pMesh.position.copy(actor.pos).addScaledVector(dir, 1.3);
       pMesh.position.y = Math.max(0.8, actor.pos.y);
       scene.add(pMesh);
 
-      projectiles.push({ owner: actor, item, mesh: pMesh, vel: dir.clone().multiplyScalar(speed), charge, life: 1.8 });
+      projectiles.push({
+        owner: actor,
+        item,
+        mesh: pMesh,
+        vel: dir.clone().multiplyScalar(speed),
+        charge,
+        life: 1.8
+      });
       playSE(320 + charge * 260, 0.1, "triangle");
     }
 
@@ -1551,6 +1725,11 @@
       dropTimer = 1.4;
       phase = "playing";
 
+      // プレイヤーが動くまでは試合開始前の状態にする
+      matchStarted = false;
+      const startHint = document.getElementById("start-hint");
+      if (startHint) startHint.style.display = "flex";
+
       elTitleScreen.style.display = "none";
       elModalBackdrop.style.display = "none";
       elHud.style.display = "block";
@@ -1574,6 +1753,9 @@
       document.getElementById("skill-btn").style.display = "none";
       document.exitPointerLock?.();
 
+      const startHint = document.getElementById("start-hint");
+      if (startHint) startHint.style.display = "none";
+
       elModalTitle.textContent = "試合中断中";
       elModalDesc.textContent = "ESCキーで試合を一時中断しています。";
       elResumeBtn.style.display = "block";
@@ -1588,6 +1770,10 @@
       elModalBackdrop.style.display = "none";
       elReticle.style.display = "block";
       document.getElementById("combat-panel").style.display = "block";
+      if (!matchStarted) {
+        const startHint = document.getElementById("start-hint");
+        if (startHint) startHint.style.display = "flex";
+      }
       canvas.requestPointerLock?.();
     }
 
@@ -1604,7 +1790,7 @@
             enemyName: activeSession.mode === "bossrush" ? `ボス ${nextRound}` : `CPU Wave ${nextRound}`,
             seconds: 9999, pCoins: player.coins, cCoins: 0 };
           startSession(nextCfg);
-          return;
+                    return;
         }
         title = activeSession.mode === "bossrush" ? "👑 BOSS RUSH COMPLETE！" : "🏆 SURVIVAL COMPLETE！";
         desc = activeSession.mode === "bossrush" ? "4体のボスをすべて撃破！コロシアムの頂点に立った！" : "5連勝達成！サバイバルを完全制覇！";
@@ -1848,18 +2034,7 @@
           return;
         }
       }
-
-      if (phase === "playing" && e.code === "Space") {
-        e.preventDefault();
-        triggerJump(player);
-      }
-      if (phase === "playing" && (e.code === "KeyQ" || e.code === "KeyE") && !e.repeat) {
-        e.preventDefault();
-        activateSpecial(player);
-      }
-    });
-
-    window.addEventListener("keyup", (e) => {
+          window.addEventListener("keyup", (e) => {
       keys[e.code] = false;
     });
 
@@ -1878,7 +2053,9 @@
           if (player.items[0].type === "instant") {
             useSlot1Item(player, 0.5);
           } else {
-            charging = true; chargeVal = 0; elChargeWrap.style.display = "block";
+            charging = true;
+            chargeVal = 0;
+            elChargeWrap.style.display = "block";
           }
         }
       } else if (e.button === 2) {
@@ -1889,7 +2066,9 @@
     window.addEventListener("mouseup", (e) => {
       if (e.button === 0 && charging && phase === "playing") {
         useSlot1Item(player, chargeVal);
-        charging = false; chargeVal = 0; elChargeWrap.style.display = "none";
+        charging = false;
+        chargeVal = 0;
+        elChargeWrap.style.display = "none";
       } else if (e.button === 2) {
         rightMouseDown = false;
       }
@@ -1911,6 +2090,7 @@
       const clamped = Math.min(len, maxR);
       const nx = (dx / len) * clamped;
       const ny = (dy / len) * clamped;
+
       stickKnob.style.transform = `translate(${nx}px, ${ny}px)`;
       touchMoveVec.x = nx / maxR;
       touchMoveVec.z = ny / maxR;
@@ -1918,29 +2098,37 @@
 
     stickZone.addEventListener("touchend", () => {
       stickKnob.style.transform = "translate(0px, 0px)";
-      touchMoveVec.x = 0; touchMoveVec.z = 0;
+      touchMoveVec.x = 0;
+      touchMoveVec.z = 0;
     });
 
     useBtn.addEventListener("touchstart", (e) => {
       e.preventDefault();
       if (phase !== "playing" || player.items.length === 0) return;
+
       if (player.items[0].type === "instant") {
         useSlot1Item(player, 0.5);
       } else {
-        charging = true; chargeVal = 0; elChargeWrap.style.display = "block";
+        charging = true;
+        chargeVal = 0;
+        elChargeWrap.style.display = "block";
       }
     }, { passive: false });
 
     useBtn.addEventListener("touchend", (e) => {
       e.preventDefault();
       if (phase !== "playing" || !charging) return;
+
       useSlot1Item(player, chargeVal);
-      charging = false; chargeVal = 0; elChargeWrap.style.display = "none";
+      charging = false;
+      chargeVal = 0;
+      elChargeWrap.style.display = "none";
     }, { passive: false });
 
     function updateActor(actor, dt) {
       if (actor.boostTimer > 0) actor.boostTimer = Math.max(0, actor.boostTimer - dt);
       if (actor.slowTimer > 0) actor.slowTimer = Math.max(0, actor.slowTimer - dt);
+
       if (actor.comboTimer > 0) {
         actor.comboTimer = Math.max(0, actor.comboTimer - dt);
         if (actor.comboTimer === 0) actor.comboCount = 0;
@@ -1949,39 +2137,59 @@
       const wantsShield = !actor.isCPU ? rightMouseDown : false;
       updateShield(actor, wantsShield, dt);
 
-      // 一度枠外（ARENA_RADIUS超過）に出たら、以降はずっと落下モード固定（枠内へ引き戻されない）
       if (!actor.isOutOfRing) {
         const { speed } = getStats(actor);
-        let moveX = 0, moveZ = 0;
+        let moveX = 0;
+        let moveZ = 0;
 
         if (!actor.isCPU) {
           const forward = new THREE.Vector3(-Math.sin(aimYaw), 0, -Math.cos(aimYaw));
           const right = new THREE.Vector3(Math.cos(aimYaw), 0, -Math.sin(aimYaw));
-          let fInput = 0, rInput = 0;
+
+          let fInput = 0;
+          let rInput = 0;
+
           if (keys["KeyW"] || keys["ArrowUp"]) fInput += 1;
           if (keys["KeyS"] || keys["ArrowDown"]) fInput -= 1;
           if (keys["KeyD"] || keys["ArrowRight"]) rInput += 1;
           if (keys["KeyA"] || keys["ArrowLeft"]) rInput -= 1;
-          if (isTouchDevice) { fInput -= touchMoveVec.z; rInput += touchMoveVec.x; }
-          const moveVec = new THREE.Vector3().addScaledVector(forward, fInput).addScaledVector(right, rInput);
+
+          if (isTouchDevice) {
+            fInput -= touchMoveVec.z;
+            rInput += touchMoveVec.x;
+          }
+
+          const moveVec = new THREE.Vector3()
+            .addScaledVector(forward, fInput)
+            .addScaledVector(right, rInput);
+
           if (moveVec.lengthSq() > 1) moveVec.normalize();
-          moveX = moveVec.x; moveZ = moveVec.z;
+
+          moveX = moveVec.x;
+          moveZ = moveVec.z;
         } else {
           const toPlayer = new THREE.Vector3().subVectors(player.pos, actor.pos);
           toPlayer.y = 0;
+
           const dist = toPlayer.length() || 1;
           toPlayer.normalize();
+
           const centerDist = Math.hypot(actor.pos.x, actor.pos.z);
 
-          let returnThreshold = cpuLevel === "easy" ? arenaRadiusCurrent - 1.4 : arenaRadiusCurrent - 2.6;
+          let returnThreshold = cpuLevel === "easy"
+            ? arenaRadiusCurrent - 1.4
+            : arenaRadiusCurrent - 2.6;
+
           if (bcPersonality === "cautious") returnThreshold -= 1.1;
           if (bcPersonality === "aggressive") returnThreshold += 0.6;
+
           if (centerDist > returnThreshold) {
             moveX = -actor.pos.x / centerDist;
             moveZ = -actor.pos.z / centerDist;
           } else if (cpuLevel === "easy" && Math.random() < 0.03) {
-            moveX = 0; moveZ = 0;
-          } else if (bcPersonality === "tricky" && Math.sin(performance.now()/500) > 0.45) {
+            moveX = 0;
+            moveZ = 0;
+          } else if (bcPersonality === "tricky" && Math.sin(performance.now() / 500) > 0.45) {
             moveX = -toPlayer.x;
             moveZ = -toPlayer.z;
           } else {
@@ -1989,14 +2197,20 @@
             moveZ = toPlayer.z;
           }
 
-          let aiRate = cpuLevel === "boss" ? 1.65 : cpuLevel === "hard" ? 1.35 : cpuLevel === "easy" ? 0.55 : 1.0;
+          let aiRate = cpuLevel === "boss" ? 1.65
+            : cpuLevel === "hard" ? 1.35
+            : cpuLevel === "easy" ? 0.55 : 1.0;
+
           if (bcPersonality === "aggressive") aiRate *= 1.28;
           if (bcPersonality === "cautious") aiRate *= 0.82;
           if (bcPersonality === "tricky") aiRate *= 1.08;
+
           actor.aiCooldown -= dt * aiRate;
+
           if (actor.energy >= 100 && dist < 8.5 && Math.random() < 0.035 * aiRate) {
             activateSpecial(actor);
           }
+
           if (actor.aiCooldown <= 0 && actor.items.length > 0 && dist < 11.5) {
             useSlot1Item(actor, cpuLevel === "boss" ? 0.75 : 0.55);
             actor.aiCooldown = 1.5 + Math.random() * 1.1;
@@ -2004,8 +2218,10 @@
         }
 
         const accelMult = actor.isCPU && cpuLevel === "easy" ? 2.1 : 3.2;
+
         actor.vel.x += moveX * speed * accelMult * dt;
         actor.vel.z += moveZ * speed * accelMult * dt;
+
         const damping = Math.exp(-3.4 * dt);
         actor.vel.x *= damping;
         actor.vel.z *= damping;
@@ -2013,7 +2229,11 @@
         if (actor.isGrounded && !actor.shieldActive) {
           for (const h of hazards) {
             if (h.kind === "slime") {
-              const d = Math.hypot(actor.pos.x - h.mesh.position.x, actor.pos.z - h.mesh.position.z);
+              const d = Math.hypot(
+                actor.pos.x - h.mesh.position.x,
+                actor.pos.z - h.mesh.position.z
+              );
+
               if (d < 2.1) {
                 actor.vel.multiplyScalar(Math.exp(-5.0 * dt));
                 actor.slowTimer = Math.max(actor.slowTimer, 0.35);
@@ -2028,6 +2248,7 @@
         if (!actor.isGrounded || actor.vel.y > 0) {
           actor.vel.y -= 26 * dt;
           actor.pos.y += actor.vel.y * dt;
+
           if (actor.pos.y <= actor.radius) {
             actor.pos.y = actor.radius;
             actor.vel.y = 0;
@@ -2041,27 +2262,34 @@
 
         const horizSpeed = Math.hypot(actor.vel.x, actor.vel.z);
         const hasInput = Math.hypot(moveX, moveZ) > 0.1;
+
         if (actor.isGrounded && !hasInput && horizSpeed < 0.45) {
           actor.stopAccum += dt;
+
           if (actor.stopAccum >= 1.0) {
             return actor.isCPU
-              ? { outcome: "win", title: "WIN！完全停止KO", desc: "相手の動きを完全に止めて勝利！" }
-              : { outcome: "lose", title: "LOSE…完全停止", desc: "自分の動きが完全に止まってしまった…" };
+              ? {
+                  outcome: "win",
+                  title: "WIN！完全停止KO",
+                  desc: "相手の動きを完全に止めて勝利！"
+                }
+              : {
+                  outcome: "lose",
+                  title: "LOSE…完全停止",
+                  desc: "自分の動きが完全に止まってしまった…"
+                };
           }
         } else {
           actor.stopAccum = Math.max(0, actor.stopAccum - dt * 2.2);
         }
 
-        // リングの外周（ARENA_RADIUS）を明確に超えたら落下確定フラグをON
         if (Math.hypot(actor.pos.x, actor.pos.z) > arenaRadiusCurrent) {
           actor.isOutOfRing = true;
           actor.isGrounded = false;
-          // 枠外に出た瞬間は水平方向の踏ん張り減衰を弱め、勢いよく外へ飛び出させる
           actor.vel.x *= 1.05;
           actor.vel.z *= 1.05;
         }
       } else {
-        // 一度枠外に出たら戻らず真っ直ぐ重力落下
         actor.isGrounded = false;
         actor.vel.x *= Math.exp(-0.6 * dt);
         actor.vel.z *= Math.exp(-0.6 * dt);
@@ -2077,31 +2305,50 @@
 
         if (actor.pos.y < -11) {
           actor._fallingEffectTriggered = false;
+
           return actor.isCPU
-            ? { outcome: "win", title: "WIN！RING OUT", desc: "相手を枠外へダイナミックに落として勝利！" }
-            : { outcome: "lose", title: "LOSE…RING OUT", desc: "枠外へ派手に落とされてしまった…" };
+            ? {
+                outcome: "win",
+                title: "WIN！RING OUT",
+                desc: "相手を枠外へダイナミックに落として勝利！"
+              }
+            : {
+                outcome: "lose",
+                title: "LOSE…RING OUT",
+                desc: "枠外へ派手に落とされてしまった…"
+              };
         }
       }
 
       actor.mesh.position.copy(actor.pos);
       actor.shieldGroup.position.copy(actor.pos);
+
       return null;
     }
 
     function updateShieldHud() {
       if (player.shieldCooldown > 0) {
-        const pct = Math.max(0, Math.min(100, (1 - player.shieldCooldown / SHIELD_COOLDOWN_SEC) * 100));
+        const pct = Math.max(
+          0,
+          Math.min(100, (1 - player.shieldCooldown / SHIELD_COOLDOWN_SEC) * 100)
+        );
+
         elShieldStateText.textContent = `CT ${player.shieldCooldown.toFixed(1)}s`;
         elShieldStateText.className = "cooldown";
         elShieldBar.className = "cooldown";
         elShieldBar.style.width = `${pct}%`;
         elShieldSub.textContent = `使用不可中（あと ${player.shieldCooldown.toFixed(1)} 秒）`;
       } else {
-        const pct = Math.max(0, Math.min(100, (player.shieldLeft / SHIELD_MAX_DURATION) * 100));
+        const pct = Math.max(
+          0,
+          Math.min(100, (player.shieldLeft / SHIELD_MAX_DURATION) * 100)
+        );
+
         elShieldStateText.textContent = `${player.shieldLeft.toFixed(1)}s`;
         elShieldStateText.className = "";
         elShieldBar.className = "";
         elShieldBar.style.width = `${pct}%`;
+
         elShieldSub.textContent = player.shieldActive
           ? "シールド展開中！（ガード時火花＆高音判定）"
           : "右クリック長押しで展開（使用後15秒CT）";
@@ -2112,52 +2359,105 @@
 
     function animate(now) {
       requestAnimationFrame(animate);
+
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
       if (phase === "title") {
         const t = now * 0.0005;
+
         player.pos.set(Math.cos(t) * 4.5, player.radius, Math.sin(t) * 4.5);
         cpu.pos.set(Math.cos(t + Math.PI) * 4.5, cpu.radius, Math.sin(t + Math.PI) * 4.5);
+
         player.mesh.position.copy(player.pos);
         cpu.mesh.position.copy(cpu.pos);
+
         camera.position.set(Math.sin(t * 0.6) * 14, 9.5, Math.cos(t * 0.6) * 14);
         camera.lookAt(0, 0.5, 0);
       } else if (phase === "playing") {
+
+        // ★移動するまで試合開始・タイマー開始を待つ
+        if (!matchStarted) {
+          const keyboardMoving =
+            keys["KeyW"] || keys["KeyA"] || keys["KeyS"] || keys["KeyD"] ||
+            keys["ArrowUp"] || keys["ArrowDown"] ||
+            keys["ArrowLeft"] || keys["ArrowRight"];
+
+          const touchMoving =
+            isTouchDevice &&
+            Math.hypot(touchMoveVec.x, touchMoveVec.z) > 0.15;
+
+          if (keyboardMoving || touchMoving) {
+            matchStarted = true;
+
+            const startHint = document.getElementById("start-hint");
+            if (startHint) startHint.style.display = "none";
+
+            showToast("試合開始！");
+          } else {
+            renderer.render(scene, camera);
+            return;
+          }
+        }
+
         musicStepTimer -= dt;
+
         if (musicStepTimer <= 0) {
           playStageMusicStep();
           musicStepTimer = 0.38;
         }
+
         if (activeSession.mode === "survival" || activeSession.mode === "bossrush") {
           timeLeft = 9999;
         } else {
           timeLeft = Math.max(0, timeLeft - dt);
         }
+
         if (activeSession.mode === "shrink") {
           const elapsed = Math.max(0, 90 - timeLeft);
+
           arenaRadiusCurrent = Math.max(6, ARENA_RADIUS - elapsed * (7 / 90));
+
           const ringScale = arenaRadiusCurrent / ARENA_RADIUS;
           floorMesh.scale.set(ringScale, 1, ringScale);
           ringMesh.scale.set(ringScale, 1, ringScale);
+
           elModeBadge.textContent = `縮小リング · 半径 ${arenaRadiusCurrent.toFixed(1)}`;
         }
+
         if (activeSession.mode === "gimmick") {
           activeSession.gimmickTimer = (activeSession.gimmickTimer || 0) - dt;
+
           if (activeSession.gimmickTimer <= 0) {
             const a = Math.random() * Math.PI * 2;
             const r = 3 + Math.random() * 6;
-            const mesh = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.08, 24),
-              new THREE.MeshStandardMaterial({ color: 0xa3e635, emissive: 0x4d7c0f, transparent: true, opacity: 0.78 }));
+
+            const mesh = new THREE.Mesh(
+              new THREE.CylinderGeometry(2.0, 2.0, 0.08, 24),
+              new THREE.MeshStandardMaterial({
+                color: 0xa3e635,
+                emissive: 0x4d7c0f,
+                transparent: true,
+                opacity: 0.78
+              })
+            );
+
             mesh.position.set(Math.cos(a) * r, 0.06, Math.sin(a) * r);
             scene.add(mesh);
+
             hazards.push({ kind: "slime", mesh, life: 6.5 });
+
             activeSession.gimmickTimer = 8;
             showToast("ギミック発生！スローゾーンに注意！");
           }
         }
+
         if (timeLeft <= 0) {
-          endGame({ outcome: "draw", title: "DRAW", desc: "タイムアップ！引き分けです。" });
+          endGame({
+            outcome: "draw",
+            title: "DRAW",
+            desc: "タイムアップ！引き分けです。"
+          });
         }
 
         if (charging) {
@@ -2166,6 +2466,7 @@
         }
 
         dropTimer -= dt;
+
         if (dropTimer <= 0) {
           spawnAirDrop();
           dropTimer = 3.6;
@@ -2173,20 +2474,25 @@
 
         const resP = updateActor(player, dt);
         if (resP && phase === "playing") endGame(resP);
+
         const resC = updateActor(cpu, dt);
         if (resC && phase === "playing") endGame(resC);
 
-        // 体当たり判定（枠外落下中のボール同士は押し戻し補正しない）
+        // ボール同士の衝突判定
         if (!player.isOutOfRing && !cpu.isOutOfRing) {
           const diff = new THREE.Vector3().subVectors(cpu.pos, player.pos);
           diff.y = 0;
+
           const dist = diff.length();
           const minDist = player.radius + cpu.radius;
+
           if (dist > 0.0001 && dist < minDist && Math.abs(player.pos.y - cpu.pos.y) < 1.2) {
             const n = diff.normalize();
             const overlap = minDist - dist;
+
             player.pos.addScaledVector(n, -overlap * 0.5);
             cpu.pos.addScaledVector(n, overlap * 0.5);
+
             const pStat = getStats(player);
             const cStat = getStats(cpu);
 
@@ -2194,6 +2500,7 @@
               spawnParticles(player.pos, 16, 0x38bdf8);
               playSE(1100, 0.12, "sine");
             }
+
             if (cpu.shieldActive) {
               spawnParticles(cpu.pos, 16, 0xf43f5e);
               playSE(1100, 0.12, "sine");
@@ -2201,165 +2508,338 @@
 
             const pResist = player.shieldActive ? 0.05 : 0.72;
             const cResist = cpu.shieldActive ? 0.05 : 0.85;
+
             player.vel.addScaledVector(n, -cStat.knockback * pResist);
             cpu.vel.addScaledVector(n, pStat.knockback * cResist);
-            spawnParticles(player.pos.clone().addScaledVector(n, player.radius), 10);
+
+            spawnParticles(
+              player.pos.clone().addScaledVector(n, player.radius),
+              10
+            );
+
             playSE(300, 0.07, "square");
           }
         }
 
+        // アイテム・コインの取得
         for (let i = drops.length - 1; i >= 0; i--) {
           const d = drops[i];
+
           d.mesh.position.y += d.vy * dt;
           d.mesh.rotation.y += 2.5 * dt;
-          if (d.mesh.position.y <= 0.7) { d.mesh.position.y = 0.7; d.vy = 0; }
+
+          if (d.mesh.position.y <= 0.7) {
+            d.mesh.position.y = 0.7;
+            d.vy = 0;
+          }
+
           let picked = false;
+
           for (const actor of [player, cpu]) {
-            const horiz = Math.hypot(actor.pos.x - d.mesh.position.x, actor.pos.z - d.mesh.position.z);
-            if (horiz < actor.radius + 0.8 && Math.abs(actor.pos.y - d.mesh.position.y) < 1.5) {
+            const horiz = Math.hypot(
+              actor.pos.x - d.mesh.position.x,
+              actor.pos.z - d.mesh.position.z
+            );
+
+            if (horiz < actor.radius + 0.8 &&
+                Math.abs(actor.pos.y - d.mesh.position.y) < 1.5) {
+
               if (d.kind === "coin") {
                 addCoins(actor, d.amount);
-                if (!actor.isCPU) { playSE(880, 0.09, "sine"); showToast(`コイン +${d.amount}`); }
+
+                if (!actor.isCPU) {
+                  playSE(880, 0.09, "sine");
+                  showToast(`コイン +${d.amount}`);
+                }
+
                 picked = true;
               } else {
                 picked = giveItem(actor, d.item);
               }
+
               break;
             }
           }
-          if (picked) { scene.remove(d.mesh); drops.splice(i, 1); }
+
+          if (picked) {
+            scene.remove(d.mesh);
+            drops.splice(i, 1);
+          }
         }
 
+        // 飛んでいるアイテムの判定
         for (let i = projectiles.length - 1; i >= 0; i--) {
           const p = projectiles[i];
+
           p.life -= dt;
           p.mesh.position.addScaledVector(p.vel, dt);
+
           let hitTarget = null;
+
           for (const actor of [player, cpu]) {
             const d = p.mesh.position.distanceTo(actor.pos);
-            if (d < actor.radius + 0.65 && (actor !== p.owner || p.life < 1.45)) {
-              hitTarget = actor; break;
+
+            if (d < actor.radius + 0.65 &&
+                (actor !== p.owner || p.life < 1.45)) {
+              hitTarget = actor;
+              break;
             }
           }
-          const outOfRange = p.mesh.position.length() > ARENA_RADIUS + 4 || p.life <= 0;
+
+          const outOfRange =
+            p.mesh.position.length() > ARENA_RADIUS + 4 ||
+            p.life <= 0;
+
           if (hitTarget || outOfRange) {
             if (p.item.id === "slime") {
               const sMesh = new THREE.Mesh(
                 new THREE.CylinderGeometry(2.0, 2.0, 0.08, 24),
-                new THREE.MeshStandardMaterial({ color: 0x84cc16, transparent: true, opacity: 0.75 })
+                new THREE.MeshStandardMaterial({
+                  color: 0x84cc16,
+                  transparent: true,
+                  opacity: 0.75
+                })
               );
-              sMesh.position.set(p.mesh.position.x, 0.05, p.mesh.position.z);
+
+              sMesh.position.set(
+                p.mesh.position.x,
+                0.05,
+                p.mesh.position.z
+              );
+
               scene.add(sMesh);
               hazards.push({ kind: "slime", mesh: sMesh, life: 7.0 });
             } else if (p.item.id === "bomb") {
               [player, cpu].forEach((actor) => {
-                if (actor.pos.distanceTo(p.mesh.position) < 3.6) applyHitEffect(p.owner, actor, p.item, p.charge);
+                if (actor.pos.distanceTo(p.mesh.position) < 3.6) {
+                  applyHitEffect(p.owner, actor, p.item, p.charge);
+                }
               });
             } else if (hitTarget) {
               applyHitEffect(p.owner, hitTarget, p.item, p.charge);
             }
+
             scene.remove(p.mesh);
             projectiles.splice(i, 1);
           }
         }
 
+        // ギミックの消滅処理
         for (let i = hazards.length - 1; i >= 0; i--) {
           hazards[i].life -= dt;
-          if (hazards[i].life <= 0) { scene.remove(hazards[i].mesh); hazards.splice(i, 1); }
+
+          if (hazards[i].life <= 0) {
+            scene.remove(hazards[i].mesh);
+            hazards.splice(i, 1);
+          }
         }
 
+        // VTR用フレーム記録
         vtrFrames.push({
-          px: player.pos.x, py: player.pos.y, pz: player.pos.z,
-          cx: cpu.pos.x, cy: cpu.pos.y, cz: cpu.pos.z,
-          coins: player.coins, timeLeft, aimYaw
+          px: player.pos.x,
+          py: player.pos.y,
+          pz: player.pos.z,
+          cx: cpu.pos.x,
+          cy: cpu.pos.y,
+          cz: cpu.pos.z,
+          coins: player.coins,
+          timeLeft,
+          aimYaw
         });
+
         if (vtrFrames.length > 720) vtrFrames.shift();
 
         const shakeX = (Math.random() - 0.5) * cameraShake;
         const shakeY = (Math.random() - 0.5) * cameraShake;
         const shakeZ = (Math.random() - 0.5) * cameraShake;
+
         cameraShake = Math.max(0, cameraShake - dt * 2.5);
 
         const battleDistance = player.pos.distanceTo(cpu.pos);
         const playerSpeed = player.vel.length();
-        const dynamicZoom = THREE.MathUtils.clamp(9.5 + battleDistance * 0.13 - playerSpeed * 0.035, 8.2, 13.8);
-        const camOffset = new THREE.Vector3(Math.sin(aimYaw) * dynamicZoom + shakeX, 6.2 + Math.min(playerSpeed * 0.025, 0.8) + shakeY, Math.cos(aimYaw) * dynamicZoom + shakeZ);
-        camera.position.lerp(player.pos.clone().add(camOffset), Math.min(1, dt * 7.5));
-        camera.lookAt(player.pos.clone().add(new THREE.Vector3(-Math.sin(aimYaw) * 4, 0.8, -Math.cos(aimYaw) * 4)));
+
+        const dynamicZoom = THREE.MathUtils.clamp(
+          9.5 + battleDistance * 0.13 - playerSpeed * 0.035,
+          8.2,
+          13.8
+        );
+
+        const camOffset = new THREE.Vector3(
+          Math.sin(aimYaw) * dynamicZoom + shakeX,
+          6.2 + Math.min(playerSpeed * 0.025, 0.8) + shakeY,
+          Math.cos(aimYaw) * dynamicZoom + shakeZ
+        );
+
+        camera.position.lerp(
+          player.pos.clone().add(camOffset),
+          Math.min(1, dt * 7.5)
+        );
+
+        camera.lookAt(
+          player.pos.clone().add(
+            new THREE.Vector3(
+              -Math.sin(aimYaw) * 4,
+              0.8,
+              -Math.cos(aimYaw) * 4
+            )
+          )
+        );
+
       } else if (phase === "vtr") {
-        const speedMult = Number(document.getElementById("opt-vtr-speed").value || 1);
+        const speedMult = Number(
+          document.getElementById("opt-vtr-speed").value || 1
+        );
+
         vtrIndex += dt * 60 * speedMult;
+
         const idx = Math.floor(vtrIndex);
+
         if (idx >= vtrFrames.length) {
-          endGame({ outcome: "draw", title: "VTR終了", desc: "VTR再生が終了しました。" });
+          endGame({
+            outcome: "draw",
+            title: "VTR終了",
+            desc: "VTR再生が終了しました。"
+          });
         } else {
           const f = vtrFrames[idx];
+
           player.pos.set(f.px, f.py, f.pz);
           cpu.pos.set(f.cx, f.cy, f.cz);
+
           player.mesh.position.copy(player.pos);
           cpu.mesh.position.copy(cpu.pos);
-          const camOffset = new THREE.Vector3(Math.sin(f.aimYaw) * 10.5, 6.8, Math.cos(f.aimYaw) * 10.5);
-          camera.position.lerp(player.pos.clone().add(camOffset), Math.min(1, dt * 12));
-          camera.lookAt(player.pos.clone().add(new THREE.Vector3(-Math.sin(f.aimYaw) * 3, 0.8, -Math.cos(f.aimYaw) * 3)));
+
+          const camOffset = new THREE.Vector3(
+            Math.sin(f.aimYaw) * 10.5,
+            6.8,
+            Math.cos(f.aimYaw) * 10.5
+          );
+
+          camera.position.lerp(
+            player.pos.clone().add(camOffset),
+            Math.min(1, dt * 12)
+          );
+
+          camera.lookAt(
+            player.pos.clone().add(
+              new THREE.Vector3(
+                -Math.sin(f.aimYaw) * 3,
+                0.8,
+                -Math.cos(f.aimYaw) * 3
+              )
+            )
+          );
         }
       }
 
+      // パーティクル更新
       for (let i = particles.length - 1; i >= 0; i--) {
         if (phase === "paused") break;
+
         const pt = particles[i];
+
         pt.life -= dt;
         pt.vel.y -= 18 * dt;
         pt.mesh.position.addScaledVector(pt.vel, dt);
+
         pt.mesh.rotation.x += 6 * dt;
         pt.mesh.rotation.y += 6 * dt;
-        if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(i, 1); }
+
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          particles.splice(i, 1);
+        }
       }
 
+      // HUD更新
       if (phase === "playing" || phase === "paused" || phase === "vtr") {
         const mins = Math.floor(timeLeft / 60);
         const secs = Math.floor(timeLeft % 60);
-        elTimer.textContent = (activeSession.mode === "survival" || activeSession.mode === "bossrush")
-          ? `ROUND ${activeSession.round || 1}`
-          : `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-        elSlot1Name.textContent = player.items[0] ? player.items[0].name : "-";
-        elSlot2Name.textContent = player.items[1] ? player.items[1].name : "-";
+
+        elTimer.textContent =
+          (activeSession.mode === "survival" || activeSession.mode === "bossrush")
+            ? `ROUND ${activeSession.round || 1}`
+            : `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+        elSlot1Name.textContent = player.items[0]
+          ? player.items[0].name
+          : "-";
+
+        elSlot2Name.textContent = player.items[1]
+          ? player.items[1].name
+          : "-";
+
         elCoinCount.textContent = String(player.coins);
+
         const st = getStats(player);
-        elStatusMini.textContent = `SPD x${(st.speed / 10.5).toFixed(2)} | PWR x${(st.knockback / 13.0).toFixed(2)}`;
+
+        elStatusMini.textContent =
+          `SPD x${(st.speed / 10.5).toFixed(2)} | PWR x${(st.knockback / 13.0).toFixed(2)}`;
 
         updateShieldHud();
+
         const elInfo = ELEMENTS[player.element] || ELEMENTS.fire;
-        document.getElementById("combat-element").textContent = `属性：${elInfo.name}`;
-        document.getElementById("combo-count").textContent = `${player.comboCount} HIT`;
-        document.getElementById("energy-bar").style.width = `${player.energy}%`;
-        document.getElementById("energy-help").textContent = `必殺技ゲージ ${Math.floor(player.energy)}% · Qキーで発動`;
+
+        document.getElementById("combat-element").textContent =
+          `属性：${elInfo.name}`;
+
+        document.getElementById("combo-count").textContent =
+          `${player.comboCount} HIT`;
+
+        document.getElementById("energy-bar").style.width =
+          `${player.energy}%`;
+
+        document.getElementById("energy-help").textContent =
+          `必殺技ゲージ ${Math.floor(player.energy)}% · Qキーで発動`;
+
         const skillBtn = document.getElementById("skill-btn");
+
         skillBtn.style.display = phase === "playing" ? "block" : "none";
         skillBtn.disabled = player.energy < 100;
-        skillBtn.textContent = player.energy >= 100 ? `${elInfo.skill} READY` : `必殺技 ${Math.floor(player.energy)}%`;
-        document.getElementById("touch-skill-btn").textContent = player.energy >= 100 ? "READY" : `${Math.floor(player.energy)}%`;
+
+        skillBtn.textContent = player.energy >= 100
+          ? `${elInfo.skill} READY`
+          : `必殺技 ${Math.floor(player.energy)}%`;
+
+        document.getElementById("touch-skill-btn").textContent =
+          player.energy >= 100
+            ? "READY"
+            : `${Math.floor(player.energy)}%`;
 
         elEnemyCoins.textContent = String(cpu.coins);
-        const stopPct = Math.min(100, Math.round((cpu.stopAccum / 1.0) * 100));
+
+        const stopPct = Math.min(
+          100,
+          Math.round((cpu.stopAccum / 1.0) * 100)
+        );
+
         elEnemyStopPct.textContent = `${stopPct}%`;
         elEnemyStopBar.style.width = `${stopPct}%`;
       }
 
+      // ステージ装飾アニメーション
       if (stageDecorGroup.children.length) {
         stageDecorGroup.rotation.y += dt * 0.025;
+
         const pulse = 0.48 + Math.sin(now * 0.0018) * 0.12;
+
         stageDecorGroup.children.forEach((obj, i) => {
-          if (obj.geometry?.type === "SphereGeometry" && i % 2 === 1) obj.scale.setScalar(0.9 + pulse * 0.22);
+          if (obj.geometry?.type === "SphereGeometry" && i % 2 === 1) {
+            obj.scale.setScalar(0.9 + pulse * 0.22);
+          }
         });
       }
+
       renderer.render(scene, camera);
     }
 
     document.getElementById("combat-panel").style.display = "none";
     document.getElementById("skill-btn").style.display = "none";
+
     renderStoryMap();
     applyTheme("cyber");
     updateSoundButton();
+
     requestAnimationFrame(animate);
   </script>
 </body>
