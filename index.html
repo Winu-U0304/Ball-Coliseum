@@ -738,11 +738,29 @@
       const mat = materials[itemId] || materials.tire;
       const metal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 });
       const dark = new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.8 });
+      const addPanelBall = (radius, material, detail = 1) => {
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(radius, 40, 32), material);
+        const seams = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(radius * 1.008, detail)),
+          new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.62 })
+        );
+        ball.add(seams);
+        group.add(ball);
+        return ball;
+      };
 
       if (itemId === "tire") {
         const tire = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.17, 16, 32), mat);
         tire.rotation.x = Math.PI / 2;
         group.add(tire);
+        const treadMat = new THREE.MeshStandardMaterial({ color: 0x080808, roughness: 0.95 });
+        for (let i = 0; i < 28; i++) {
+          const a = i / 28 * Math.PI * 2;
+          const tread = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.055, 0.08), treadMat);
+          tread.position.set(Math.cos(a) * 0.49, 0, Math.sin(a) * 0.49);
+          tread.rotation.y = -a;
+          group.add(tread);
+        }
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.13, 24), metal);
         hub.rotation.x = Math.PI / 2;
         group.add(hub);
@@ -750,7 +768,7 @@
         hubInner.rotation.x = Math.PI / 2;
         group.add(hubInner);
       } else if (itemId === "bowling") {
-        group.add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 32), mat));
+        addPanelBall(0.55, mat, 1);
         [[-0.12, 0.16, 0.49], [0.12, 0.16, 0.49], [0, -0.05, 0.53]].forEach(([x,y,z]) => {
           const hole = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), dark);
           hole.position.set(x, y, z);
@@ -766,7 +784,7 @@
           group.add(drop);
         });
       } else if (itemId === "bomb") {
-        group.add(new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 32), mat));
+        addPanelBall(0.48, mat, 1);
         const fuse = new THREE.Mesh(
           new THREE.CylinderGeometry(0.045, 0.045, 0.25, 10),
           new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
@@ -779,6 +797,15 @@
         );
         spark.position.y = 0.67;
         group.add(spark);
+        const bombBand = new THREE.Mesh(new THREE.TorusGeometry(0.485, 0.035, 10, 32),
+          new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.8, roughness: 0.25 }));
+        bombBand.rotation.x = Math.PI / 2;
+        group.add(bombBand);
+        const warningStripe = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.018, 8, 32),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x7c2d12, emissiveIntensity: 0.25 }));
+        warningStripe.rotation.x = Math.PI / 2;
+        warningStripe.position.y = 0.12;
+        group.add(warningStripe);
       } else if (itemId === "ice") {
         const block = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), mat);
         group.add(block);
@@ -798,6 +825,14 @@
         );
         stripe.position.y = 0.12;
         group.add(stripe);
+        const bottomRim = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.025, 8, 24),
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.22 }));
+        bottomRim.position.y = -0.34;
+        group.add(bottomRim);
+        const glow = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 8, 24),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        glow.position.y = 0.02;
+        group.add(glow);
       } else if (itemId === "change") {
         const ringA = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.09, 12, 24), mat);
         const ringB = new THREE.Mesh(
@@ -1089,42 +1124,43 @@
     }
 
     function createBall(radius, color) {
+      // 球本体は滑らかな球面、表面にサッカーボール風のパネル境界を重ねる
       const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 28, 28),
-        new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.3 })
+        new THREE.SphereGeometry(radius, 48, 40),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.22 })
       );
+      // 低分割の二十面体エッジを球面上に重ね、五角形・六角形風の切り分けラインに
+      const panelGeo = new THREE.IcosahedronGeometry(radius * 1.006, 1);
+      const panelLines = new THREE.LineSegments(
+        new THREE.EdgesGeometry(panelGeo),
+        new THREE.LineBasicMaterial({ color: 0x101827, transparent: true, opacity: 0.78 })
+      );
+      mesh.add(panelLines);
+      // パネル境界に沿った細いハイライトで立体感を強調
+      const highlightLines = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(radius * 1.009, 1)),
+        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 })
+      );
+      mesh.add(highlightLines);
       mesh.position.y = radius;
       scene.add(mesh);
 
       const shieldGroup = new THREE.Group();
-
       const shieldCore = new THREE.Mesh(
         new THREE.SphereGeometry(radius * 1.45, 24, 24),
         new THREE.MeshStandardMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.8,
-          transparent: true,
-          opacity: 0.42,
-          roughness: 0.1
+          color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.8,
+          transparent: true, opacity: 0.42, roughness: 0.1
         })
       );
       shieldGroup.add(shieldCore);
-
       const shieldWire = new THREE.Mesh(
         new THREE.SphereGeometry(radius * 1.48, 16, 16),
-        new THREE.MeshBasicMaterial({
-          color: 0xbae6fd,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.65
-        })
+        new THREE.MeshBasicMaterial({ color: 0xbae6fd, wireframe: true, transparent: true, opacity: 0.65 })
       );
       shieldGroup.add(shieldWire);
-
       shieldGroup.visible = false;
       scene.add(shieldGroup);
-
       return { mesh, shieldGroup, shieldCore, shieldWire };
     }
 
