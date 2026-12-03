@@ -108,6 +108,11 @@
       display: block; width: 76px; height: 62px;
       margin: 0 auto; pointer-events: none;
     }
+    model-viewer.slot-preview {
+      pointer-events: auto;
+      background: transparent;
+    }
+    model-viewer.slot-preview[hidden] { display: none; }
     #slot-2 .slot-preview { width: 52px; height: 42px; }
 
     /* 移動開始待ちの案内 */
@@ -407,6 +412,8 @@
     @media(max-width:650px) { .garage-grid { grid-template-columns:1fr; } }
 
   </style>
+  <script type="module" src="https://googleapis.com"></script>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -440,11 +447,13 @@
       <div id="slot-1" class="slot">
         <div class="slot-label">SLOT 1</div>
         <canvas id="slot-1-preview" class="slot-preview"></canvas>
+        <model-viewer id="slot-1-model" class="slot-preview" camera-controls hidden></model-viewer>
         <div id="slot-1-name" class="slot-name">-</div>
       </div>
       <div id="slot-2" class="slot">
         <div class="slot-label">NEXT</div>
         <canvas id="slot-2-preview" class="slot-preview"></canvas>
+        <model-viewer id="slot-2-model" class="slot-preview" camera-controls hidden></model-viewer>
         <div id="slot-2-name" class="slot-name">-</div>
       </div>
     </div>
@@ -1240,6 +1249,10 @@
     const elEnemyStopBar = document.getElementById("enemy-stop-bar");
     const elSlot1Name = document.getElementById("slot-1-name");
     const elSlot2Name = document.getElementById("slot-2-name");
+    const elSlot1Preview = document.getElementById("slot-1-preview");
+    const elSlot2Preview = document.getElementById("slot-2-preview");
+    const elSlot1Model = document.getElementById("slot-1-model");
+    const elSlot2Model = document.getElementById("slot-2-model");
     const elCoinCount = document.getElementById("coin-count");
     const elStatusMini = document.getElementById("status-mini");
     const elChargeWrap = document.getElementById("charge-wrap");
@@ -1253,6 +1266,27 @@
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => { elToast.style.opacity = "0"; }, 1400);
     }
+
+    function updateItemPreview(canvas, modelViewer, item) {
+      const isTire = item?.id === "tire";
+      canvas.style.display = isTire ? "none" : "block";
+      modelViewer.hidden = !isTire;
+
+      const src = isTire ? "taiya (1).glb" : "";
+      if (modelViewer.dataset.src !== src) {
+        modelViewer.dataset.src = src;
+        if (src) modelViewer.setAttribute("src", src);
+        else modelViewer.removeAttribute("src");
+      }
+    }
+
+    [elSlot1Model, elSlot2Model].forEach(modelViewer => {
+      modelViewer.addEventListener("error", () => {
+        if (!modelViewer.hidden) {
+          showToast("taiya (1).glbを読み込めません。同じフォルダーに配置してください。");
+        }
+      });
+    });
 
     function applyTheme(themeKey) {
       currentTheme = THEMES[themeKey] || THEMES.cyber;
@@ -2807,6 +2841,9 @@
         elSlot2Name.textContent = player.items[1]
           ? player.items[1].name
           : "-";
+
+        updateItemPreview(elSlot1Preview, elSlot1Model, player.items[0]);
+        updateItemPreview(elSlot2Preview, elSlot2Model, player.items[1]);
 
         elCoinCount.textContent = String(player.coins);
 
